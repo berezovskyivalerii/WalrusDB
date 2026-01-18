@@ -19,10 +19,14 @@ func New() *MemTable {
 func (m *MemTable) Set(key string, value []byte) {
 	m.Lock()
 	defer m.Unlock()
+	valueExisting, ok := m.data[key]
 
-	// TODO: Check if key is old: if true - withdraw old length.
+	if ok {
+		m.sizeBytes += len(value) - len(valueExisting)
+	} else {
+  	m.sizeBytes += len(key) + len(value)
+	}
 	m.data[key] = value
-	m.sizeBytes += len(key) + len(value)
 }
 
 func (m *MemTable) Get(key string) ([]byte, bool) {
