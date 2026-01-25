@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/binary"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -18,8 +19,93 @@ type IndexEntry struct {
 	Offset uint64
 }
 
+type SSTableReader struct {
+	File        *os.File
+	Filter      *bloom.BloomFilter
+	IndexOffset uint64
+}
+
 func makeFilename(dir string, id int) string {
 	return filepath.Join(dir, fmt.Sprintf("%06d.wdb", id))
+}
+
+// Get searchs 'key' in 'dir' 
+func Get(file *os.File, indexOffset uint64, key string) ([]byte, error) {
+	_, err := file.Seek(int64(indexOffset), io.SeekStart)
+	if err != nil {
+		return nil, err
+	}
+	
+	const FooterSize = 20
+
+	// Check where index block ends
+	stat, _ := file.Stat()
+	footerStart := stat.Size() - FooterSize 
+
+	var foundDataOffset int64 = -1
+
+	// 2. Running throgh index block
+	for {
+		currentPos, _ := file.Seek(0, io.SeekCurrent)
+		if currentPos >= footerStart {
+		  break // Index block ends
+		}
+
+		// Read index row: [KeyLen] [Key] [Offset]
+		var kLen uint32
+		err = binary.Read(file, binary.LittleEndian, &kLen)
+		if err != nil { break }
+
+		// Read key
+		keyBuf := make([]byte, kLen)
+		_, err = file.Read(keyBuf)
+		if err != nil { break }
+		readKey := string(keyBuf)
+
+		// Read offset
+		var dOffset uint64
+		err = binary.Read(file, binary.LittleEndian, &dOffset)
+		if err != nil { break }
+
+		// 3. Compare keys
+		if readKey == key {
+		  foundDataOffset = int64(dOffset)
+		  break // Key was found!
+		}
+	}
+
+	// Case: key was not found
+	if foundDataOffset == -1 {
+		return nil, nil
+	}
+
+	// 4. Move to data block.
+	_, err = file.Seek(foundDataOffset, io.SeekStart)
+	if err != nil {
+		return nil, err	
+	}
+
+	// Row format in Data Block: [KeyLen] [ValLen] [Key] [Value]
+	// We need to read ValLen and Value. 
+	// KeyLen and Key skip.
+
+	var dataKeyLen uint32
+	var dataValLen uint32
+
+	binary.Read(file, binary.LittleEndian, &dataKeyLen) // Read key length
+	binary.Read(file, binary.LittleEndian, &dataValLen) // Read value length
+	
+	// Skip key bytes
+	file.Seek(int64(dataKeyLen), io.SeekCurrent)
+
+	// Read value
+	valueBuf := make([]byte, dataValLen)
+	_, err = file.Read(valueBuf)
+	if err != nil {
+		return nil, err 
+	}
+
+	return valueBuf, nil
 }
 
 func Flush(data map[string][]byte, dir string, id int) error {
@@ -45,7 +131,7 @@ func Flush(data map[string][]byte, dir string, id int) error {
 	for _, k := range keys {
 		filter.Add([]byte(k))
 	}
-
+	
 	// 3. Запись DATA BLOCK
 	var currentOffset uint64 = 0
 	var indexEntries []IndexEntry

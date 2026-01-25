@@ -1,6 +1,7 @@
 package memtable
 
 import (
+	"maps"
 	"sync"
 )
 
@@ -32,6 +33,7 @@ func (m *MemTable) Set(key string, value []byte) {
 func (m *MemTable) Get(key string) ([]byte, bool) {
 	m.RLock()
 	defer m.RUnlock()
+
 	val, ok := m.data[key]
 	return val, ok
 }
@@ -54,8 +56,7 @@ func (m *MemTable) DataMap() map[string][]byte {
 	defer m.RUnlock()
 
 	snapshot := make(map[string][]byte, len(m.data))
-	for k, v := range m.data {
-		snapshot[k] = v
-	}
+	maps.Copy(snapshot, m.data)
+
 	return snapshot
 }
