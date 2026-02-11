@@ -13,7 +13,7 @@ import (
 func main() {
 	cleanUp("./storage/")
 
-	// 1. ОТКРЫТИЕ БД
+	// 1. Open DB
 	db, err := engine.Open("./storage/")
 	if err != nil {
 		log.Fatal(err)
@@ -21,7 +21,7 @@ func main() {
 	defer db.Close()
 	fmt.Println("🚀 WalrusDB Started")
 
-	// 2. ПОДГОТОВКА ТЕСТОВОГО КЛЮЧА
+	// 2. Preparing secret key
 	targetKey := "secret_user"
 	targetValue := "I_AM_PERSISTENT_DATA"
 
@@ -29,11 +29,11 @@ func main() {
 		log.Fatal(err)
 	}
 
-	// 3. ВЫТЕСНЕНИЕ (FLUSH)
+	// 3. FLUSH
 	fmt.Println("🌊 Flooding memory to trigger Flush...")
 
-	payload := strings.Repeat("D", 1024) // 1 КБ данных
-	for i := 0; i < 1200; i++ {          // 1200 * 1 КБ = ~1.2 МБ
+	payload := strings.Repeat("D", 1024) 
+	for i := 0; i < 1200; i++ {        
 		k := fmt.Sprintf("dummy_key_%d", i)
 		if err := db.Set(k, []byte(payload)); err != nil {
 			log.Fatal(err)
