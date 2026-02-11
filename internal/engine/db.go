@@ -193,10 +193,6 @@ func (d *DB) Flush() error {
 
 	// Prepend to list (it's the newest)
 	d.sstables = append([]*sstable.SSTableReader{newReader}, d.sstables...)
-	if err != nil {
-		return err
-	}
-
 	d.nextID++
 		
 	// Clear WAL

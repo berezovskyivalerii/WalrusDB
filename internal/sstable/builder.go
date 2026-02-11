@@ -118,21 +118,21 @@ func Flush(data map[string][]byte, dir string, id int) error {
 
 	writer := bufio.NewWriter(file)
 
-	// 1. Подготовка ключей
+	// 1. Keys preparing
 	keys := make([]string, 0, len(data))
 	for k := range data {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
 
-	// 2. Подготовка Bloom Filter
-	// Оценка: n=кол-во ключей, p=1% вероятность ошибки
+	// 2. Preparing Bloom Filter
+	// n=keys amount, p=1% mistake possibility
 	filter := bloom.NewWithEstimates(uint(len(keys)), 0.01)
 	for _, k := range keys {
 		filter.Add([]byte(k))
 	}
 	
-	// 3. Запись DATA BLOCK
+	// 3. Write DATA BLOCK
 	var currentOffset uint64 = 0
 	var indexEntries []IndexEntry
 
@@ -142,7 +142,7 @@ func Flush(data map[string][]byte, dir string, id int) error {
 		entry := IndexEntry{Key: key, Offset: currentOffset}
 		indexEntries = append(indexEntries, entry)
 
-		// Запись: [KL][VL][K][V]
+		// Write form: [KL][VL][K][V]
 		binary.Write(writer, binary.LittleEndian, uint32(len(key)))
 		binary.Write(writer, binary.LittleEndian, uint32(len(val)))
 		writer.WriteString(key)
@@ -152,15 +152,15 @@ func Flush(data map[string][]byte, dir string, id int) error {
 		currentOffset += uint64(written)
 	}
 
-	// 4. Запись FILTER BLOCK
+	// 4. Write FILTER BLOCK
 	filterOffset := currentOffset
-	bytesWritten, err := filter.WriteTo(writer) // Правильная запись фильтра
+	bytesWritten, err := filter.WriteTo(writer) 
 	if err != nil {
 		return err
 	}
 	currentOffset += uint64(bytesWritten)
 
-	// 5. Запись INDEX BLOCK
+	// 5. Write INDEX BLOCK
 	indexOffset := currentOffset
 	for _, entry := range indexEntries {
 		binary.Write(writer, binary.LittleEndian, uint32(len(entry.Key)))
@@ -168,7 +168,7 @@ func Flush(data map[string][]byte, dir string, id int) error {
 		binary.Write(writer, binary.LittleEndian, entry.Offset)
 	}
 
-	// 6. Запись FOOTER
+	// 6. Write FOOTER
 	binary.Write(writer, binary.LittleEndian, uint64(indexOffset))
 	binary.Write(writer, binary.LittleEndian, uint64(filterOffset))
 	binary.Write(writer, binary.LittleEndian, MagicNumber)

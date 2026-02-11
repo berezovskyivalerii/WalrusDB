@@ -6,9 +6,9 @@ import (
 	"os"
 )
 
-// Write добавляет запись в конец файла
+// Write adds row to the end of file
 func Write(f *os.File, key []byte, value []byte) error {
-	// Формат: [KeyLen(4)] [ValLen(4)] [Key] [Value]
+	// Format: [KeyLen(4)] [ValLen(4)] [Key] [Value]
 
 	if err := binary.Write(f, binary.LittleEndian, uint32(len(key))); err != nil {
 		return err
@@ -25,11 +25,11 @@ func Write(f *os.File, key []byte, value []byte) error {
 	return nil
 }
 
-// Recover читает файл и возвращает восстановленные данные
+// Recover reads data and returns recovered data
 func Recover(f *os.File) (map[string][]byte, error) {
 	data := make(map[string][]byte)
 
-	// Переходим в начало файла
+	// Move where file starts
 	if _, err := f.Seek(0, 0); err != nil {
 		return nil, err
 	}
@@ -38,7 +38,7 @@ func Recover(f *os.File) (map[string][]byte, error) {
 		var keyLen uint32
 		var valLen uint32
 
-		// Читаем заголовки
+		// Read titles
 		err := binary.Read(f, binary.LittleEndian, &keyLen)
 		if err == io.EOF {
 			break
@@ -49,7 +49,7 @@ func Recover(f *os.File) (map[string][]byte, error) {
 
 		binary.Read(f, binary.LittleEndian, &valLen)
 
-		// Читаем данные
+		// Read data
 		keyBuf := make([]byte, keyLen)
 		valBuf := make([]byte, valLen)
 
