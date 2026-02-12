@@ -160,6 +160,48 @@ func (d *DB) Set(key string, value []byte) error {
 	return nil
 }
 
+func (d *DB) SetUint32(key string, value uint32) error {
+	bytesValue := make([]byte, 0)
+	binary.LittleEndian.PutUint32(bytesValue, value)
+
+	// 1. Write to WAL
+	if err := wal.Write(d.walFile, []byte(key), bytesValue); err != nil {
+		return err
+	}
+
+	// 2. Write to memory
+	d.mem.Set(key, bytesValue)
+
+	// 3. Check overflow
+	if d.mem.Size() > MemTableLimit {
+		fmt.Println("MemTable limit reached. Flushing to Disk...")
+		return d.Flush()
+	}
+
+	return nil
+}
+
+func (d *DB) SetUint64(key string, value uint64) error {
+	bytesValue := make([]byte, 0)
+	binary.LittleEndian.PutUint64(bytesValue, value)
+
+	// 1. Write to WAL
+	if err := wal.Write(d.walFile, []byte(key), bytesValue); err != nil {
+		return err
+	}
+
+	// 2. Write to memory
+	d.mem.Set(key, bytesValue)
+
+	// 3. Check overflow
+	if d.mem.Size() > MemTableLimit {
+		fmt.Println("MemTable limit reached. Flushing to Disk...")
+		return d.Flush()
+	}
+
+	return nil
+}
+
 func (d *DB) Get(key string) ([]byte, error) {
 	if val, ok := d.mem.Get(key); ok {
 		return val, nil
@@ -176,7 +218,7 @@ func (d *DB) Get(key string) ([]byte, error) {
 	return nil, nil
 }
 
-func (d *DB) Flush() error {
+func (d *DB) flush() error {
 	// Flush data to file sstable
 	err := sstable.Flush(d.mem.DataMap(), d.dir, d.nextID)
 	if err != nil {
